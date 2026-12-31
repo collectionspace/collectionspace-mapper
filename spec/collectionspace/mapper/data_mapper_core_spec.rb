@@ -36,6 +36,40 @@ RSpec.describe CollectionSpace::Mapper::DataMapper, type: "integration" do
     context "non-hierarchical relationship record" do
       let(:mapper) { "core_6-1-0_nonhierarchicalrelationship" }
 
+      context "with an unknown record type", vcr: "core_nhr_ids_found" do
+        let(:datahash_path) do
+          "spec/support/datahashes/core/nonHierarchicalRelationship1.json"
+        end
+
+        %w[item1_type item2_type].each do |column|
+          it "reports the value in #{column} on both responses" do
+            datahash[column] = "collecitonobjects"
+            results = handler.process(datahash)
+
+            expect(results.size).to eq(2)
+            results.each do |result|
+              expect(result.doc).to be_nil
+              expect(result.errors).to contain_exactly(
+                include(
+                  category: :unknown_record_type,
+                  field: column,
+                  value: "collecitonobjects"
+                )
+              )
+            end
+          end
+        end
+
+        it "reports each column when both types are unknown" do
+          datahash["item1_type"] = datahash["item2_type"] = "unknown"
+          errors = handler.process(datahash).first.errors
+
+          expect(errors.map { |error| error[:field] }).to contain_exactly(
+            "item1_type", "item2_type"
+          )
+        end
+      end
+
       context "when all IDs found", vcr: "core_nhr_ids_found" do
         let(:datahash_path) do
           "spec/support/datahashes/core/nonHierarchicalRelationship1.json"

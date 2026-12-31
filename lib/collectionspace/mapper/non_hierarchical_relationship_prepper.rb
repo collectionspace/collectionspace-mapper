@@ -28,7 +28,7 @@ module CollectionSpace
 
       private
 
-      attr_reader :types, :responses, :type, :subtype
+      attr_reader :types, :responses, :type, :subtype, :type_column
 
       def stringify_item(item_number)
         id = "item#{item_number}_id"
@@ -54,15 +54,26 @@ module CollectionSpace
         responses << resp2
       end
 
-      def get_rec_csid(id, type)
-        instance_variable_set(:@type, type)
-        obj_csid(id, type)
+      def lookup_obj_or_procedure_csid(objnum, type)
+        client.service(type: type)
+      rescue KeyError
+        response.add_error({
+          category: :unknown_record_type,
+          field: type_column,
+          value: type,
+          message: "Unknown record type `#{type}` in `#{type_column}` column"
+        })
+        nil
+      else
+        super
       end
 
       def transform_terms
         %w[item1_id item2_id].each_with_index do |field, i|
+          @type = types[i]
+          @type_column = "item#{i + 1}_type"
           transformed = response.split_data[field].map do |id|
-            get_rec_csid(id, types[i])
+            obj_csid(id, type)
           end
           response.transformed_data[field] = transformed
         end
